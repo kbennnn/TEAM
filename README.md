@@ -1,4 +1,4 @@
-# TEAM — Influenza Adaptation (GPU / Parallel Branch)
+# TEAM — Influenza Adaptation
 
 Adaptation of the **TEAM** (*Transmission of Epidemic Among Membranes*) agent-based simulator to model seasonal influenza dynamics across the 12 provinces of Lombardy, Italy. Originally developed for COVID-19, this version recalibrates epidemiological parameters, integrates strain-specific surveillance data (A(H1N1), A(H3N2), and B), and evaluates elderly-focused vaccination strategies.
 
@@ -10,16 +10,15 @@ Adaptation of the **TEAM** (*Transmission of Epidemic Among Membranes*) agent-ba
 
 ## Data
 
-The `data/` folder *(rename if needed)* contains the historical weekly incidence curves for the Lombardy region used as calibration targets across four influenza seasons (**2022–2023** to **2025–2026**), derived from the weekly **Influnews** surveillance reports.
+The `data/` folder contains the historical weekly incidence curves for the Lombardy region used as calibration targets across four influenza seasons (**2022–2023** to **2025–2026**), derived from the weekly **Influnews** surveillance reports.
 
 ## Getting Started
 
 ### 1. Clone the repository
 
-Since the code lives on the `GPU` branch:
 
 ```bash
-git clone -b GPU https://github.com/kbennnn/TEAM.git
+git clone https://github.com/kbennnn/TEAM.git
 cd TEAM
 ```
 
