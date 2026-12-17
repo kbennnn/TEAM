@@ -5,15 +5,13 @@ from behavior_model import BehaviorModel
 # XML rules file uses lower infection and mortality rates, resulting in less extreme simulations
 class InfectionRules:
     # Disease progression parameters
-    INCUBATION_PERIOD = 2
     HOSPITALIZATION_PERIOD = 7
     IMMUNITY_PERIOD = 180
-    
 
     # Simulation control flags
     BEHAVIOR_TRIGGER = True     # Enable behavioral adaptation based on infection rates
     VACCINATION_TRIGGER = True  # Enable vaccination effects
-    VIRAL_LOAD = True           # Enable viral load mechanics
+    #VIRAL_LOAD = True           # Enable viral load mechanics
     ICU_PRESENCE = True         # Enable ICU mechanics
 
     # Healthcare parameters
@@ -53,10 +51,6 @@ class InfectionRules:
 
     # Configuration update methods
     @classmethod
-    def update_incubation_period(cls, new_value: int):
-        cls.INCUBATION_PERIOD = new_value
-
-    @classmethod
     def update_hospitalization_period(cls, new_value: int):
         cls.HOSPITALIZATION_PERIOD = new_value
 
@@ -83,10 +77,6 @@ class InfectionRules:
     @classmethod
     def update_vaccine_trigger(cls, new_value: bool):
         cls.VACCINATION_TRIGGER = new_value
-
-    @classmethod
-    def update_viral_load(cls, new_value: bool):
-        cls.VIRAL_LOAD = new_value
 
     @classmethod
     def update_ICU_presence(cls, new_value: bool):
@@ -207,13 +197,10 @@ class InfectionRules:
                 individual.status = "Incubation"
                 new_infections += 1
 
-                # Initialize viral load or incubation timer based on simulation mode
-                if InfectionRules.VIRAL_LOAD:
-                    individual.v1 = InfectionRules.INCUBATION_V1
-                    individual.inf += 1
-                else:
-                    individual.incubation_days_left = InfectionRules.INCUBATION_PERIOD
-
+                # Initialize viral load
+                individual.v1 = InfectionRules.INCUBATION_V1
+                individual.inf += 1
+                
         return new_infections
 
 

@@ -75,22 +75,22 @@ class CurveEvaluator:
         weights = np.ones(n)
         
         # Off-season weights 50% more
-        off_season_end_idx = min(8, n)
-        off_season_start_idx = min(34, n)
+        #off_season_end_idx = min(8, n)
+        off_season_start_idx = min(27, n)
         
-        weights[:off_season_end_idx] = 1.5
+        #weights[:off_season_end_idx] = 1.5
         weights[off_season_start_idx:] = 1.5
         
         # Peak-season weights 100% more
-        peak_start_idx = min(14, n)
-        peak_end_idx = min(26, n)
+        peak_start_idx = min(7, n)
+        peak_end_idx = min(19, n)
         if peak_start_idx < peak_end_idx:
             weights[peak_start_idx:peak_end_idx] = 2.0
             
         weighted_mse = np.sum(weights * ((sim - real) ** 2)) / np.sum(weights)
         
         # 2. Background Noise Penalty (Off-Season)
-        off_season_indices = list(range(0, off_season_end_idx)) + list(range(off_season_start_idx, n))
+        off_season_indices = list(range(off_season_start_idx, n))
         if len(off_season_indices) > 0:
             off_season_mean = np.mean(sim[off_season_indices])
         else:

@@ -22,9 +22,6 @@ from membrane import (
 from movement_rules import MovementRules
 from datetime import datetime
 
-# ADDED FOR REPORTING: required to access the mean vaccine duration
-from behavior_model import BehaviorModel
-
 class Simulation:
     """
     The Simulation class represents a simulation scenario with provinces, places, and individuals.
@@ -102,8 +99,7 @@ class Simulation:
     DEATH_REDUCTION_FACTOR = 6  # Factor by which death probability is reduced
     SAME_PROVINCE_PERCENTAGE = 0.8  # Probability of staying in home province
 
-    #we assume that the simulation starts on the 33rd week of the InfluNews report, which is the global minimum for flu incidence
-    #vaccination campaign starts approximately beginning-mid october, which is approximately week 8 of the simulation
+    #vaccination campaign starts approximately beginning-mid october, which is approximately week 1 of the simulation
     VACCINATION_START_WEEK = 1
     VACCINATION_START_DAY = 7 * (VACCINATION_START_WEEK - 1) + 1
     #vaccination campaign ends approximately with new year's day, which is approximately week 21 of the simulation
@@ -253,13 +249,10 @@ class Simulation:
             province_index = i % num_provinces
             province = self.provinces[province_index]
             destination = get_destination_province(province.label)
-            if InfectionRules.VIRAL_LOAD:
-                individual = Individual(province_origin=province.label, province_destination=destination,
-                                        number=i, status="Healthy", age_group="young", v1=0, v1_ino=0, antiv=1000, antivesp=0, 
-                                        phag=5, inf=0, symptoms = "E1")
-            else:
-                individual = Individual(province_origin=province.label, province_destination=destination,
-                                        number=i, status="Healthy", age_group="young")
+            individual = Individual(province_origin=province.label, province_destination=destination,
+                                    number=i, status="Healthy", age_group="young", v1=0, v1_ino=0, antiv=1000, antivesp=0, 
+                                    phag=5, inf=0, symptoms = "E1")
+
             assign_to_house(individual, province)
 
         # Create elderly individuals (60+ years)
@@ -267,13 +260,10 @@ class Simulation:
             province_index = i % num_provinces
             province = self.provinces[province_index]
             destination = get_destination_province(province.label)
-            if InfectionRules.VIRAL_LOAD:
-                individual = Individual(province_origin=province.label, province_destination=destination,
-                                        number=i, status="Healthy", age_group="elderly", v1=0, v1_ino=0, antiv=1000,
-                                        antivesp=0, phag=5, inf=0, symptoms = "E1")
-            else:
-                individual = Individual(province_origin=province.label, province_destination=destination,
-                                        number=i, status="Healthy", age_group="elderly")
+            individual = Individual(province_origin=province.label, province_destination=destination,
+                                    number=i, status="Healthy", age_group="elderly", v1=0, v1_ino=0, antiv=1000,
+                                    antivesp=0, phag=5, inf=0, symptoms = "E1")
+
             assign_to_house(individual, province)
 
         # Create adult individuals (21-59 years)
@@ -281,14 +271,10 @@ class Simulation:
             province_index = i % num_provinces
             province = self.provinces[province_index]
             destination = get_destination_province(province.label)
+            individual = Individual(province_origin=province.label, province_destination=destination,
+                                number=i, status="Healthy", age_group="adult", v1=0, v1_ino=0, antiv=1000, antivesp=0,
+                                phag=5,  inf=0, symptoms = "E1")
 
-            if InfectionRules.VIRAL_LOAD:
-                individual = Individual(province_origin=province.label, province_destination=destination,
-                                    number=i, status="Healthy", age_group="adult", v1=0, v1_ino=0, antiv=1000, antivesp=0,
-                                    phag=5,  inf=0, symptoms = "E1")
-            else:
-                individual = Individual(province_origin=province.label, province_destination=destination,
-                                        number=i, status="Healthy", age_group="adult")
             assign_to_house(individual, province)
 
         # Introduce initial infections
@@ -348,8 +334,6 @@ class Simulation:
 
             self.incidence = [0] * (days + 1)
 
-            self.initialize_vaccination_report()
-
             # Main simulation loop - days
             for day in range(1, days + 1):
                 if day % 50 == 0:
@@ -364,17 +348,13 @@ class Simulation:
                 # Update infection progression for all individuals (except day 1)
                 if day != 1:
                     for p in self.provinces:
-                        if InfectionRules.VIRAL_LOAD:
-                            p.reduce_all_hospital_day()  # Reduce hospitalization counters
-                            p.reduce_all_vaccine_day()   # Update vaccine effectiveness
-                            p.reduce_all_immunity_day()  # Reduce immunity counters
-                        else:
-                            p.trigger_infection_progress()  # Simple state progression
+                        p.reduce_all_hospital_day()  # Reduce hospitalization counters
+                        p.reduce_all_vaccine_day()   # Update vaccine effectiveness
+                        p.reduce_all_immunity_day()  # Reduce immunity counters
+                        
         
                 else:
-                    # First day initialization and reporting
-                    #print("prudence parameter of", InfectionRules.PRUDENCE_PARAMETER,
-                    #      " i have a factor of * ", (1 - InfectionRules.PRUDENCE_PARAMETER)**2)
+                    # First day initialization
                     self.currently_infected = self.get_infected_individuals()
                     self.yesterday_infected = len(self.currently_infected)
 
@@ -388,14 +368,6 @@ class Simulation:
                 self.QUARANTINE_START_DAY -= 1
                 if self.QUARANTINE_START_DAY <= 0:
                     self.QUARANTINE_DURATION -= 1
-
-                #REMOVED FOR REPORT:
-                #if self.VACCINATION_START_DAY <= day <= self.VACCINATION_END_DAY:
-                    #self.trigger_vaccination_progress(self.VACCINE_COVERAGE)
-                #AND REPLACED WITH:
-                if self.VACCINATION_START_DAY <= day <= self.VACCINATION_END_DAY:
-                    self.vaccination_step_with_report(day)
-                    self.record_elderly_status(day)
 
                 # Main simulation loop - hours within day
                 for hour in range(1, hours_per_day + 1):
@@ -438,9 +410,6 @@ class Simulation:
                         if hour == 17:
                             self.leave_leisure_elderly(self.CERTAINTY_PROBABILITY)
                             students_home_18 = self.leave_school(self.GET_HOME_18)
-                            students_home_19 = self.leave_school(self.GET_HOME_19)
-                            students_home_20 = self.leave_school(self.CERTAINTY_PROBABILITY)
-                            workers = self.leave_workplace()
                             elderly_outside.extend(self.elderly_to_destination_prov())
                             self.get_back_home_elderly(elderly_outside)
                         if hour == 18:
@@ -524,11 +493,10 @@ class Simulation:
                         p.update_all_status()
                     self.currently_infected = self.get_infected_individuals()
 
-                    if InfectionRules.VIRAL_LOAD:
-                        # The order of rules is managed by the priority value of the rule. Keep attention!
-                        phag_eating(self.get_v1_ino_individuals()) # phag eat armless v1_ino
-                        handle_infection(self.currently_infected, InfectionRules.V1_GROWTH_PROB, InfectionRules.ANTIV_KILL_PROB) #function for virus management in individuals
-                        handle_symptoms(self.currently_infected) #function for symptoms management in individuals
+                    # The order of rules is managed by the priority value of the rule. Keep attention!
+                    phag_eating(self.get_v1_ino_individuals()) # phag eat armless v1_ino
+                    handle_infection(self.currently_infected, InfectionRules.V1_GROWTH_PROB, InfectionRules.ANTIV_KILL_PROB) #function for virus management in individuals
+                    handle_symptoms(self.currently_infected) #function for symptoms management in individuals
 
                 # End of day processing
                 # --- DAILY ICU MONITORING ---
@@ -673,24 +641,7 @@ class Simulation:
         data["Deaths (%)"] = (data["Deaths"] / self.TOTAL_POPULATION) * 100
 
 
-        ##### Line plots #####
-        def create_line_chart(x, y, title, x_label, y_label, base_filename, color):
-            simulation_name = os.path.splitext(os.path.basename(csv_filename))[0]  # File name without extension
-            filename = f"{algorithm}_{base_filename}_{simulation_name}.png" # Graph name
-            output_file = os.path.join(output_dir, filename)  # Full file path
-            plt.figure(figsize=(10, 6))
-            plt.plot(x, y, color=color, linewidth=2)  # Specify the color
-            plt.title(title, fontsize=16)
-            plt.xlabel(x_label, fontsize=14)
-            plt.ylabel(y_label, fontsize=14)
-            plt.grid(True, linestyle='--', alpha=0.6)
-            plt.xticks(fontsize=12, rotation=45)
-            plt.yticks(fontsize=12)
-            plt.tight_layout()
-            plt.savefig(output_file)
-            plt.close()
-
-
+        # Line plot
         def create_comparison_line_chart(x, y, historical_curves, title, x_label,  y_label, base_filename, color):
             simulation_name = os.path.splitext(
                 os.path.basename(csv_filename)
@@ -718,31 +669,7 @@ class Simulation:
             plt.savefig(output_file)
             plt.close()
 
-        
-
-        # Line Chart 1: Day vs Prevalence
-        #create_line_chart(
-        #    x=data["Day"],
-        #    y=data["Prevalence (%)"],
-        #    title="Prevalence Over Days (%)",
-        #    x_label="Days",
-        #    y_label="Prevalence (%)",
-        #    base_filename="prevalence_line_chart",
-        #    color="red"
-        #)
-
-        # Line Chart 2: Day vs Incidence
-        #create_line_chart(
-        #    x=data["Day"],
-        #    y=data["Variation of Infected (%)"],
-        #    title="Daily Incidence (%)",
-        #    x_label="Days",
-        #    y_label="New Infected (%)",
-        #    base_filename="daily_incidence_line_chart",
-        #    color="green"
-        #)
-
-        # Line Chart 3: Week vs Incidence
+        # Line Chart: Week vs Incidence
         historical_2022_2023 = pd.read_csv("lombardy/incidence_strain_2022-2023.csv")
         historical_2023_2024 = pd.read_csv("lombardy/incidence_strain_2023-2024.csv")
         historical_2024_2025 = pd.read_csv("lombardy/incidence_strain_2024-2025.csv")
@@ -765,16 +692,6 @@ class Simulation:
             base_filename="weekly_incidence_comparison_line_chart",
             color="blue"
         )
-
-        #ADDED FOR REPORT
-        #self.write_vaccination_report(
-        #    csv_filename=csv_filename,
-        #    algorithm=algorithm
-        #)
-        #self.write_vaccination_csv(
-        #    csv_filename=csv_filename,
-        #    algorithm=algorithm
-        #)
 
         os.remove(csv_filename) #delete the daily csv
 
@@ -1276,7 +1193,6 @@ class Simulation:
                         place.check_ICU(individual, available_ICU)
 
 
-
     def discharge_from_hospital(self):
         """
         Discharge individuals from hospitals and ICUs who have recovered.
@@ -1335,21 +1251,19 @@ class Simulation:
 
     def check_for_death(self, individuals):
         for individual in sorted(individuals, key=lambda x: x.number):
-            if InfectionRules.VIRAL_LOAD:
-                if individual.symptoms == "E3":
-                    death_probability = 0.0001 # Is 0.0005 in paper and Is 0.00025 in rules.xml
-                elif individual.symptoms == "E4":
-                    if InfectionRules.ICU_PRESENCE:
-                        if individual.ICU:
-                            death_probability = 0.0006 # Is 0.003 in paper and Is 0.002 in rules.xml
-                        else:
-                            death_probability = 0.0012 # Is 0.006 in paper and Is 0.004 in rules.xml
+            if individual.symptoms == "E3":
+                death_probability = 0.0001 # Is 0.0005 in paper and Is 0.00025 in rules.xml
+            elif individual.symptoms == "E4":
+                if InfectionRules.ICU_PRESENCE:
+                    if individual.ICU:
+                        death_probability = 0.0006 # Is 0.003 in paper and Is 0.002 in rules.xml
                     else:
                         death_probability = 0.0012 # Is 0.006 in paper and Is 0.004 in rules.xml
                 else:
-                    death_probability = 0
+                    death_probability = 0.0012 # Is 0.006 in paper and Is 0.004 in rules.xml
             else:
-                death_probability = 0.001 # Was 0.005 in MVT
+                death_probability = 0
+
 
             death_probability = death_probability / self.DEATH_REDUCTION_FACTOR
             if individual.status == "Infected" and random.uniform(0, 1) < death_probability:
@@ -1371,390 +1285,3 @@ class Simulation:
             destination.add_individual(individual)
             return True
         return False
-
-    # EVERYTHING BELOW IS USED FOR THE VACCINATION REPORT
-    def initialize_vaccination_report(self):
-
-        elderly = [
-            individual
-            for individual in self.get_all_individuals()
-            if individual.age_group == "elderly"
-        ]
-
-        self.report_initial_elderly = len(elderly)
-
-        self.report_ever_vaccinated = {
-            individual.number
-            for individual in elderly
-            if individual.vaccinated
-        }
-
-        self.report_daily_vaccinations = {}
-
-        self.report_vaccine_durations = []
-
-        self.report_elderly_status_by_day = {}
-
-        self.report_target_reached_day = None
-
-        if self.report_initial_elderly > 0:
-            initial_coverage = (
-                len(self.report_ever_vaccinated)
-                / self.report_initial_elderly
-            )
-
-            if initial_coverage >= self.VACCINE_COVERAGE:
-                self.report_target_reached_day = 0
-
-
-    def vaccination_step_with_report(self, day):
-        """
-        Execute one vaccination-campaign step and update vaccination reporting data.
-
-        The method records vaccinated elderly individuals before and after the
-        vaccination step in order to identify newly vaccinated individuals and
-        store their assigned protection durations.
-
-        Args:
-            day (int): Current simulation day.
-        """
-
-        elderly_before = {
-            individual.number
-            for individual in self.get_all_individuals()
-            if individual.age_group == "elderly"
-            and individual.vaccinated
-        }
-
-        self.trigger_vaccination_progress(self.VACCINE_COVERAGE)
-
-        elderly_after = {
-            individual.number: individual
-            for individual in self.get_all_individuals()
-            if individual.age_group == "elderly"
-            and individual.vaccinated
-        }
-
-        newly_vaccinated_ids = set(elderly_after.keys()) - elderly_before
-
-        self.report_daily_vaccinations[day] = len(newly_vaccinated_ids)
-
-        for individual_id in newly_vaccinated_ids:
-            individual = elderly_after[individual_id]
-
-            self.report_ever_vaccinated.add(individual_id)
-
-            self.report_vaccine_durations.append(
-                individual.vaccination_days_left
-            )
-
-        if day in self.report_elderly_status_by_day:
-            self.report_elderly_status_by_day[day]["cumulative_vaccinated"] = \
-                len(self.report_ever_vaccinated)
-
-        if (
-            self.report_initial_elderly > 0
-            and self.report_target_reached_day is None
-        ):
-            coverage = (
-                len(self.report_ever_vaccinated)
-                / self.report_initial_elderly
-            )
-
-            if coverage >= self.VACCINE_COVERAGE:
-                self.report_target_reached_day = day
-
-
-    """def write_vaccination_report(self, csv_filename, algorithm=""):
-
-        simulation_name = os.path.splitext(
-            os.path.basename(csv_filename)
-        )[0]
-
-        algorithm_prefix = f"{algorithm}_" if algorithm else ""
-
-        report_filename = os.path.join(
-            os.path.dirname(csv_filename),
-            f"{algorithm_prefix}vaccination_report_{simulation_name}.txt"
-        )
-
-        if self.report_initial_elderly > 0:
-            final_coverage = (
-                len(self.report_ever_vaccinated)
-                / self.report_initial_elderly
-            )
-        else:
-            final_coverage = 0.0
-
-
-        daily_values = list(self.report_daily_vaccinations.values())
-
-        if daily_values:
-            mean_daily_vaccinations = sum(daily_values) / len(daily_values)
-        else:
-            mean_daily_vaccinations = 0.0
-
-        if self.report_initial_elderly > 0:
-            mean_daily_fraction = (
-                mean_daily_vaccinations
-                / self.report_initial_elderly
-            )
-        else:
-            mean_daily_fraction = 0.0
-
-        expected_daily_cap = int(
-            self.DAILY_VACCINATION_CAP_FRACTION
-            * self.report_initial_elderly
-        )
-
-
-        if self.report_vaccine_durations:
-            mean_vaccine_duration = (
-                sum(self.report_vaccine_durations)
-                / len(self.report_vaccine_durations)
-            )
-
-            min_vaccine_duration = min(self.report_vaccine_durations)
-            max_vaccine_duration = max(self.report_vaccine_durations)
-        else:
-            mean_vaccine_duration = 0.0
-            min_vaccine_duration = 0
-            max_vaccine_duration = 0
-
-        #From this point onward, write the TXT report
-        with open(report_filename, "w", encoding="utf-8") as report:
-
-            report.write("REPORT VACCINO\n")
-            report.write("==================\n\n")
-
-            report.write(f"Simulazione: {simulation_name}\n")
-            report.write(
-                f"Popolazione iniziale di anziani: "
-                f"{self.report_initial_elderly}\n\n"
-            )
-
-            report.write("1. VACCINATION COVERAGE\n")
-            report.write(
-                f"Vaccination coverage di riferimento: "
-                f"{self.VACCINE_COVERAGE:.4f}\n"
-            )
-            report.write(
-                f"Effettiva coverage finale: "
-                f"{final_coverage:.4f}\n"
-            )
-            report.write(
-                f"Totale di anziani vaccinati almeno una volta: "
-                f"{len(self.report_ever_vaccinated)}\n\n"
-            )
-
-            report.write("2. REFERENCE COVERAGE RAGGIUNTA\n")
-
-            if self.report_target_reached_day is not None:
-                reached_day = self.report_target_reached_day
-                difference = self.VACCINATION_END_DAY - reached_day
-
-                report.write(
-                    f"Coverage di riferimento raggiunta: SI\n"
-                )
-                report.write(
-                    f"Giorno in cui e' stato raggiunto: {reached_day}\n"
-                )
-                report.write(
-                    f"Giorno atteso di fine campagna vaccinale: "
-                    f"{self.VACCINATION_END_DAY}\n"
-                )
-
-                if difference > 0:
-                    report.write(
-                        f"Target raggiunto {difference} giorni prima "
-                        f"VACCINATION_END_DAY.\n"
-                    )
-                elif difference == 0:
-                    report.write(
-                        "Target raggiunto esattamente al giorno VACCINATION_END_DAY.\n"
-                    )
-                else:
-                    report.write(
-                        f"Target raggiunto {-difference} giorni dopo "
-                        f"VACCINATION_END_DAY.\n"
-                    )
-
-            else:
-                report.write("Target coverage raggiunta: NO\n")
-                report.write(
-                    f"Giorno atteso di fine campagna vaccinale: "
-                    f"{self.VACCINATION_END_DAY}\n"
-                )
-
-            report.write("\n")
-
-            report.write("3. VACCINAZIONI GIORNALIERE\n")
-            report.write(
-                f"Media vaccinazioni durante la campagna vaccinale: "
-                f"{mean_daily_vaccinations:.2f}\n"
-            )
-            report.write(
-                f"Frazione media di anziani vaccinati durante la campagna: "
-                f"{mean_daily_fraction:.4f} "
-                f"({mean_daily_fraction * 100:.2f}%)\n"
-            )
-            report.write(
-                f"Cap giornaliero: "
-                f"{self.DAILY_VACCINATION_CAP_FRACTION:.4f} "
-                f"({self.DAILY_VACCINATION_CAP_FRACTION * 100:.2f}%)\n"
-            )
-            report.write(
-                f"Cap espresso in individui: "
-                f"{expected_daily_cap}\n\n"
-            )
-
-            report.write("4. DURATA DEL VACCINO\n")
-            report.write(
-                f"Durata attesa: "
-                f"{BehaviorModel.MEAN_VACCINE_DURATION:.2f} giorni\n"
-            )
-            report.write(
-                f"Media delle durate assegnate: "
-                f"{mean_vaccine_duration:.2f} giorni\n"
-            )
-            report.write(
-                f"Durata minima assegnata: "
-                f"{min_vaccine_duration} giorni\n"
-            )
-            report.write(
-                f"Durata massima assegnata: "
-                f"{max_vaccine_duration} giorni\n"
-            )
-
-
-            report.write("\n")
-            report.write("5. STATO DEGLI ANZIANI DOPO LA VACCINAZIONE GIORNALIERA\n")
-            report.write(
-                "Giorno | Healthy | Incubation | Infected | Recovered | "
-                "Healthy non vaccinati | Recovered non vaccinati | "
-                "Vaccinati cumulativi\n"
-            )
-            report.write(
-                "----|---------|------------|----------|-----------|"
-                "----------------------|-----------------------\n"
-            )
-
-            for day in sorted(self.report_elderly_status_by_day):
-                values = self.report_elderly_status_by_day[day]
-
-                report.write(
-                    f"{day:3d} | "
-                    f"{values['healthy']:7d} | "
-                    f"{values['incubation']:10d} | "
-                    f"{values['infected']:8d} | "
-                    f"{values['recovered']:9d} | "
-                    f"{values['unvaccinated_healthy']:20d} | "
-                    f"{values['unvaccinated_recovered']:21d} |"
-                    f"{values['cumulative_vaccinated']:21d}\n"
-                )
-
-        print("Vaccination report saved to:", report_filename)
-
-        return report_filename
-
-    def write_vaccination_csv(self, csv_filename, algorithm=""):
-
-  
-        simulation_name, _ = os.path.splitext(
-            os.path.basename(csv_filename)
-        )
-
-        algorithm_prefix = f"{algorithm}_" if algorithm else ""
-
-        clean_sim_name = simulation_name.replace("simulation_", "")
-
-        report_filename = os.path.join(
-            os.path.dirname(csv_filename),
-            f"{algorithm_prefix}vaccination_{clean_sim_name}.csv"
-        )
-
-
-
-
-        with open(report_filename, "w", newline="", encoding="utf-8") as csvfile:
-            writer = csv.writer(csvfile)
-
-            # CSV columns
-            writer.writerow([
-                "Giorno",
-                "Healthy",
-                "Incubation",
-                "Infected",
-                "Recovered",
-                "Healthy_non_vaccinati",
-                "Recovered_non_vaccinati",
-                "Vaccinati_cumulativi"
-            ])
-
-            # Daily data writing
-            for day in sorted(self.report_elderly_status_by_day):
-                values = self.report_elderly_status_by_day[day]
-                writer.writerow([
-                    day,
-                    values["healthy"],
-                    values["incubation"],
-                    values["infected"],
-                    values["recovered"],
-                    values["unvaccinated_healthy"],
-                    values["unvaccinated_recovered"],
-                    values["cumulative_vaccinated"]
-                ])
-
-        print("Vaccination CSV report saved to:", report_filename)
-
-        return report_filename
-    """
-    def record_elderly_status(self, day):
-
-        elderly = [
-            individual
-            for individual in self.get_all_individuals()
-            if individual.age_group == "elderly"
-        ]
-
-        healthy = sum(
-            1 for individual in elderly
-            if individual.status == "Healthy"
-        )
-
-        incubation = sum(
-            1 for individual in elderly
-            if individual.status == "Incubation"
-        )
-
-        infected = sum(
-            1 for individual in elderly
-            if individual.status == "Infected"
-        )
-
-        recovered = sum(
-            1 for individual in elderly
-            if individual.status == "Recovered"
-        )
-
-        unvaccinated_healthy = sum(
-            1 for individual in elderly
-            if individual.status == "Healthy"
-            and not individual.vaccinated
-        )
-
-        unvaccinated_recovered = sum(
-            1 for individual in elderly
-            if individual.status == "Recovered"
-            and not individual.vaccinated
-        )
-
-        self.report_elderly_status_by_day[day] = {
-            "healthy": healthy,
-            "incubation": incubation,
-            "infected": infected,
-            "recovered": recovered,
-            "unvaccinated_healthy": unvaccinated_healthy,
-            "unvaccinated_recovered": unvaccinated_recovered,
-            "cumulative_vaccinated": len(self.report_ever_vaccinated),
-        }

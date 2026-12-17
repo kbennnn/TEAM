@@ -388,18 +388,6 @@ class ProvinceMembrane(Membrane):
                 vaccinated_today += 1
 
 
-    def trigger_infection_progress(self):
-        """
-        Progress the infection state for all individuals in the province.
-
-        Note:
-            Should be called the day after infection spreading is calculated
-            Updates all individuals across all places
-        """
-        for place in (self.schools + self.workplaces + self.leisure_centers +
-                      self.common_areas + self.hospitals + self.ICUs + self.houses):
-            place.progress_infections()
-
     def reduce_all_hospital_day(self):
         """
         Decrease remaining hospital days for all hospitalized individuals.
@@ -576,17 +564,6 @@ class PlaceMembrane(Membrane):
         """
         return [individual for individual in self.individuals_inside if individual.age_group == "elderly"]
 
-    def progress_infections(self):
-        """
-        Update infection progression for all individuals.
-
-        Note:
-            Should be called the day after new infections occur
-            Updates counters after processing all individuals
-        """
-        for individual in self.individuals_inside:
-            individual.progress_infection()
-        self.update_infected_count()
 
     def reduce_hospital_day(self):
         """
@@ -634,23 +611,6 @@ class PlaceMembrane(Membrane):
                 
 
     def update_status(self):
-        for individual in self.individuals_inside:
-            if InfectionRules.VIRAL_LOAD:
-                # Update status based on v1 value
-                if individual.status != "Recovered":
-                    if individual.status == "Deceased":
-                        self.remove_individual(individual)
-                    if individual.v1 == 0:
-                        individual.status = "Healthy"
-                    elif 1 <= individual.v1 < InfectionRules.INFECTION_V1 and individual.status in ("Healthy", "Incubation"):
-                        individual.status = "Incubation"
-                    elif individual.v1 >= InfectionRules.INFECTION_V1:
-                        individual.status = "Infected"
-            elif individual.status == "Deceased":
-                self.remove_individual(individual)
-        self.update_infected_count()
-
-    def update_status(self):
         """
         Update individual status based on viral load or remove deceased.
 
@@ -664,17 +624,16 @@ class PlaceMembrane(Membrane):
             if individual.status == "Deceased":
                 self.remove_individual(individual)
                 continue
-            if InfectionRules.VIRAL_LOAD:
-                # Recovered individuals retain their status
-                if individual.status == "Recovered":
-                    continue
-                # Update health status according to viral load
-                if individual.v1 == 0:
-                    individual.status = "Healthy"
-                elif (1 <= individual.v1 < InfectionRules.INFECTION_V1 and individual.status in ("Healthy", "Incubation")):
-                    individual.status = "Incubation"
-                elif individual.v1 >= InfectionRules.INFECTION_V1:
-                    individual.status = "Infected"
+            # Recovered individuals retain their status
+            if individual.status == "Recovered":
+                continue
+            # Update health status according to viral load
+            if individual.v1 == 0:
+                individual.status = "Healthy"
+            elif (1 <= individual.v1 < InfectionRules.INFECTION_V1 and individual.status in ("Healthy", "Incubation")):
+                individual.status = "Incubation"
+            elif individual.v1 >= InfectionRules.INFECTION_V1:
+                individual.status = "Infected"
 
         self.update_infected_count()
 
@@ -1146,7 +1105,6 @@ class Individual:
     - vaccination_information (int): Information related to vaccination.
 
     Methods:
-    - progress_infection(): Progress the infection status of the individual.
     - start_infection(): Start the infection period for the individual.
     - __repr__(): Return a string representation of the Individual instance.
     """
@@ -1167,8 +1125,6 @@ class Individual:
         -symptoms: there are 4 statuses E1, E2, E3 and E4 based on the symptoms status
         """
         self.house = None
-        self.incubation_days_left = 0
-        self.infection_days_left = 0
         self.vaccination_days_left = 0
         self.immunity_days_left = 0
         self.province_origin = province_origin
@@ -1211,52 +1167,6 @@ class Individual:
         self.house = house
 
 
-    def __repr__(self):
-        base_repr = super().__repr__()
-        # Insert house information before the closing parenthesis
-        return base_repr[:-1] + f", house={self.house.label if self.house else None})"
-
-    def progress_infection(self):
-        """
-        Progress the infection status of the individual based on the remaining days in incubation, infection,
-        and hospitalization.
-
-        This method should be used the day after new infections occurred.
-        """
-        if self.incubation_days_left > 0 and self.status == "Incubation":
-            self.incubation_days_left -= 1
-            if self.incubation_days_left == 0:
-                self.start_infection()
-
-        if self.hospitalization_days_left > 0 and (self.hospitalized or self.ICU):
-            self.hospitalization_days_left -= 1
-            if self.hospitalization_days_left == 0:
-                self.status = "Recovered"
-                self.infection_days_left = 0
-                self.hospitalized = False
-                self.ICU = False
-
-        if self.infection_days_left > 0 and self.status == "Infected":
-            self.infection_days_left -= 1
-            if self.infection_days_left == 0:
-                self.status = "Recovered"
-
-        if self.vaccinated:
-            self.days_since_vaccination += 1
-
-            if self.vaccination_days_left > 0:
-                self.vaccination_days_left -= 1
-
-            if self.vaccination_days_left <= 0:
-                self.vaccinated = False
-                self.vaccine_effectiveness = 0.0
-        
-        if self.immunity_days_left > 0:
-            self.immunity_days_left -= 1
-            if self.immunity_days_left == 0:
-                self.status = 'Healthy'
-        
-
 
     def start_infection(self):
         """
@@ -1266,20 +1176,15 @@ class Individual:
         In the viral load model, progression depends on viral dynamics.
         """
         self.status = "Infected"
-
-        if InfectionRules.VIRAL_LOAD:
-            self.v1 = InfectionRules.INFECTION_V1
-        else:
-            self.infection_days_left = 7
+        self.v1 = InfectionRules.INFECTION_V1
 
     def recover(self):
         self.status = "Recovered"
         self.immunity_days_left = InfectionRules.IMMUNITY_PERIOD
-        if InfectionRules.VIRAL_LOAD:
-            self.antivesp = 0
-            self.v1 = 0
-            self.inf = 0
-            self.symptoms = "E1"
+        self.antivesp = 0
+        self.v1 = 0
+        self.inf = 0
+        self.symptoms = "E1"
             
 
     def __repr__(self):
@@ -1292,13 +1197,9 @@ class Individual:
         Returns:
         - str: Complete description of individual's current state
         """
-        if InfectionRules.VIRAL_LOAD:
-            return (f"Individual({self.province_origin}, {self.province_destination}, {self.number}, {self.status}, "
-                f"{self.age_group}, vaccinated={self.vaccinated}, hospitalized={self.hospitalized}, ICUed={self.ICU}, days left={self.hospitalization_days_left} "
-                f"vaccination_information={self.vaccination_information}, v1={self.v1}/1000, v1_ino={self.v1_ino}/1000, "
-                f"antiv={self.antiv}/1000, antivesp={self.antivesp}/1000, phag={self.phag}, inf={self.inf}, {self.symptoms}), {self.house}")
-        else:
-            return (f"Individual({self.province_origin}, {self.province_destination}, {self.number}, {self.status}, "
-              f"{self.age_group}, vaccinated={self.vaccinated}, hospitalized={self.hospitalized}, ICUed={self.ICU}, days left={self.hospitalization_days_left} "
-              f"vaccination_information={self.vaccination_information}, {self.house}")
+        return (f"Individual({self.province_origin}, {self.province_destination}, {self.number}, {self.status}, "
+            f"{self.age_group}, vaccinated={self.vaccinated}, hospitalized={self.hospitalized}, ICUed={self.ICU}, days left={self.hospitalization_days_left} "
+            f"vaccination_information={self.vaccination_information}, v1={self.v1}/1000, v1_ino={self.v1_ino}/1000, "
+            f"antiv={self.antiv}/1000, antivesp={self.antivesp}/1000, phag={self.phag}, inf={self.inf}, {self.symptoms}), {self.house}")
+
 
